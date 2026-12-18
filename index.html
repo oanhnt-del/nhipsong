@@ -779,6 +779,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   render();if(a==='memadd'){const e=$('#f-mem');if(e)e.focus()}if(a==='addopen'){const e=$('#f-task');if(e){e.focus();e.scrollIntoView({block:'center'})}}});
 document.addEventListener('click',e=>{if(e.target.id==='sheet'&&sheet!=='first'&&!(sheet==='iap'&&iapLock())){sheet=0;render()}});
 document.addEventListener('input',e=>{const a=e.target.dataset.act;
+  if(e.target.dataset.gcap){const g=S.groups.find(x=>x.id===e.target.dataset.gcap),v=parseFloat(e.target.value);if(g){g.cap=v>0?Math.round(v*T().rate):0;save()}}
   if(a==='bnote'){(S.bnote||(S.bnote={}))[e.target.dataset.id]=e.target.value;save()}
   if(a==='bprog'){const n=$('#bp-n');if(n)n.textContent=e.target.value}});
 document.addEventListener('change',e=>{const a=e.target.dataset.act;
