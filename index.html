@@ -176,9 +176,9 @@ input.grow{flex:1 1 140px}
 .dt-fe{background:var(--teal-soft)}
 .dt-ov{background:var(--teal);color:#fff!important;border-color:var(--teal)!important}
 .cc{aspect-ratio:1;border-radius:50%;font-size:13px;font-weight:600;display:grid;place-items:center;border:2px solid transparent;position:relative}
-.cc.sel{box-shadow:0 0 0 2px var(--ink)}
-.cc.dt-pr.lg::before{display:none}
-.cc.now::after{content:"";position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:currentColor}
+
+.cc.lg::before{display:none}
+.cc.now{box-shadow:inset 0 0 0 2px var(--ink)}
 .cc.lg::before{content:"";position:absolute;top:2px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--warn)}
 .chip.pk[aria-pressed="true"]{background:var(--pink);border-color:var(--pink);color:#fff}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}
@@ -478,7 +478,7 @@ if(!S.clog){const dl=(n,o)=>[ymd(addDays(NOW,-n)),o];S.clog=Object.fromEntries([
 if(!S.water)S.water={on:1,every:2,from:8,to:20,log:{},shown:{}};
 if(!S.groups){const q=[...new Set(S.exp.map(e=>e.cat).filter(Boolean))];S.groups=q.map((c,i)=>({id:'g_'+c,name:L[S.lang]['c_'+c]||c,type:'spend'}));S.groups.push({id:'g_save',name:L[S.lang].g_save||'Tiết kiệm',type:'save'})}S.exp.forEach(e=>{if(!e.g)e.g='g_'+e.cat});
 const expIds=new Set();let addOpen=false,editId=null,viewDay=TODAY,calOpen=false,calM=new Date(NOW.getFullYear(),NOW.getMonth(),1);
-let cycSel=TODAY,cycM=new Date(NOW.getFullYear(),NOW.getMonth(),1);
+let cycSel=TODAY,cycM=new Date(NOW.getFullYear(),NOW.getMonth(),1),lastCs={d:'',t:0};
 const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 const save=()=>{try{localStorage.setItem('nhip-demo-v1',JSON.stringify(S))}catch(e){}};
 const T=()=>L[S.lang];
@@ -626,12 +626,18 @@ function vFamily(){const t=T();
    <div class="row" style="margin-top:10px"><label class="mute" for="f-clim">${t.climate}</label><select id="f-clim" data-act="clim"><option value="t" ${S.climate==='t'?'selected':''}>${t.cl_t}</option><option value="n" ${S.climate==='n'?'selected':''}>${t.cl_n}</option><option value="s" ${S.climate==='s'?'selected':''}>${t.cl_s}</option></select></div></section>`}
 
 function cycModel(){
-  const st=[...S.period.starts].sort(),len=S.period.len,pl=S.period.plen||5;
+  const all=[...new Set(S.period.starts)].sort(),pl=S.period.plen||5,st=[];
+  all.forEach(s=>{if(st.length&&diff(s,st[st.length-1])<21)st[st.length-1]=s;else st.push(s)});
+  const gp=st.slice(1).map((s,i)=>diff(s,st[i])).filter(g=>g>=21&&g<=45);
+  const len=gp.length?Math.round(gp.slice(-3).reduce((a,b)=>a+b,0)/Math.min(3,gp.length)):S.period.len;
   const P=new Set(),PD=new Set(),F=new Set(),O=new Set();
   const addR=(set,s,a,b)=>{for(let k=a;k<=b;k++)set.add(ymd(addDays(parse(s),k)))};
-  st.forEach((s,i)=>{const n=st[i+1]||ymd(addDays(parse(s),len));addR(P,s,0,pl-1);const ov=diff(n,s)-14;addR(F,s,ov-5,ov+1);O.add(ymd(addDays(parse(s),ov)))});
+  st.forEach((s,i)=>{const g=st[i+1]?diff(st[i+1],s):0,cl=(g>=21&&g<=45)?g:len;addR(P,s,0,pl-1);const ov=cl-14;addR(F,s,ov-5,ov+1);O.add(ymd(addDays(parse(s),ov)))});
+  all.forEach(s=>addR(P,s,0,pl-1));
+  (S.period.ex||[]).forEach(d=>P.delete(d));
   const last=st[st.length-1];
-  if(last)for(let k=1;k<=10;k++){const s=ymd(addDays(parse(last),len*k));addR(PD,s,0,pl-1);addR(F,s,len-14-5,len-14+1);O.add(ymd(addDays(parse(s),len-14)))}
+  if(last)for(let k=1;k<=10;k++){const s=ymd(addDays(parse(last),len*k));if(diff(ymd(addDays(parse(s),pl-1)),TODAY)<0)continue;addR(PD,s,0,pl-1);addR(F,s,len-14-5,len-14+1);O.add(ymd(addDays(parse(s),len-14)))}
+  if(st[0])for(let k=1;k<=12;k++){const s=ymd(addDays(parse(st[0]),-len*k));addR(F,s,len-14-5,len-14+1);O.add(ymd(addDays(parse(s),len-14)))}
   return {st,len,pl,P,PD,F,O,last}}
 function dayType(M,d){return M.P.has(d)?'pr':M.PD.has(d)?'pd':M.O.has(d)?'ov':M.F.has(d)?'fe':''}
 function wheel(M,t){
@@ -661,7 +667,7 @@ function cEditSheet(t){const M=cycModel(),L0=S.clog[cycSel]||{flow:0,mood:[],sym
    <div class="nav"><button class="ic" data-act="ccprev" aria-label="${t.prev}">${CH(-1)}</button><div class="mid">${ttl}</div><button class="ic" data-act="ccnext" aria-label="${t.next}">${CH(1)}</button></div>
    <div class="cal" style="gap:2px">${t.wk.map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
    <div class="leg"><span><i style="background:var(--red)"></i>${t.lg_p}</span><span><i style="background:radial-gradient(circle at 50% 14%,var(--red) 0 2.500px,transparent 3px);border:1px solid var(--line)"></i>${t.lg_pd}</span><span><i style="background:var(--teal-soft);border:1px solid var(--line)"></i>${t.lg_f}</span><span><i style="background:var(--teal)"></i>${t.lg_o}</span></div>
-   <button class="btn" data-act="psave" style="width:100%;margin-top:14px;background:var(--pink)" ${fut?'disabled':''}>${t.save}</button>
+   
    <p class="mute" style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">${t.log_today}: ${fdate(cycSel,{day:'numeric',month:'short'})}</p>
    <p class="lbl">${t.flow}</p><div class="wrap">${chipRow('flow',t.fl.map((l,i)=>[i,l]))}</div>
    <p class="lbl">${t.mood}</p><div class="wrap">${chipRow('mood',Object.entries(t.moods))}</div>
@@ -735,7 +741,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='bst2')S.books[id]=+b.dataset.v;
   else if(a==='bst')S.books[id]=((S.books[id]||0)+1)%3;
   else if(a==='tpriv'){const x=S.tasks.find(x=>x.id===id);x.priv=x.priv?0:1}
-  else if(a==='csel')cycSel=b.dataset.d;
+  else if(a==='csel'){const d=b.dataset.d,nw=Date.now(),pe=S.period,q=pe.starts,pl=pe.plen||5;if(!pe.ex)pe.ex=[];
+    if(lastCs.d===d&&nw-lastCs.t<600){if(lastCs.add)pe.starts=q.filter(x=>x!==d);else if(cycModel().P.has(d)&&!pe.ex.includes(d))pe.ex.push(d);lastCs={d:'',t:0,add:0}}
+    else{lastCs={d,t:nw,add:0};cycSel=d;if(d<=TODAY&&!cycModel().P.has(d)){const had=q.includes(d);if(!had)q.push(d);pe.ex=pe.ex.filter(x=>{const k=diff(x,d);return !(k>=0&&k<pl)});pe.starts=q.filter(x=>x<=TODAY);lastCs.add=had?0:1}}}
   else if(a==='psave'){if(cycSel<=TODAY){const q=S.period.starts;if(!q.includes(cycSel))q.push(cycSel);S.period.starts=q.filter(d=>d<=TODAY)}}
   else if(a==='cyedit'){cycSel=TODAY;cycM=new Date(NOW.getFullYear(),NOW.getMonth(),1);sheet='cedit'}
   else if(a==='cwk'){cycSel=b.dataset.d;cycM=new Date(parse(cycSel).getFullYear(),parse(cycSel).getMonth(),1);sheet='cedit'}
